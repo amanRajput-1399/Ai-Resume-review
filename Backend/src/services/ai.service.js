@@ -48,12 +48,46 @@ const interviewReportSchema = z.object({
 // GENERATE INTERVIEW REPORT
 // ============================
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function callGeminiWithRetry(
+    prompt,
+    models = ["gemini-2.5-flash", "gemini-3.5-flash-lite"]
+) {
+    let lastError
+
+    for (const model of models) {
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            try {
+                return await ai.models.generateContent({
+                    model,
+                    contents: prompt,
+                    config: {
+                        responseMimeType: "application/json"
+                    }
+                })
+            } catch (error) {
+                lastError = error
+                const status = error?.status || error?.error?.code
+                const isRetryable = status === 503 || status === 429 || status === 500
+
+                if (!isRetryable || attempt === 3) {
+                    break
+                }
+
+                await sleep(attempt * 1500)
+            }
+        }
+    }
+
+    throw lastError
+}
+
 async function generateInterviewReport({
     resume,
     selfDescription,
     jobDescription
 }) {
-
     const prompt = `
 Generate interview report in STRICT JSON format.
 
@@ -114,35 +148,17 @@ ${jobDescription}
 `
 
     try {
+        const response = await callGeminiWithRetry(prompt)
+        const rawText = (response?.text || "")
+            .replace(/^```json\s*/i, "")
+            .replace(/^```\s*/i, "")
+            .replace(/\s*```$/i, "")
+            .trim()
 
-        const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
-            contents: prompt,
-            config: {
-                responseMimeType: "application/json"
-            }
-        })
-
-        // console.log("RAW AI RESPONSE => ")
-        // console.log(response.text)
-
-        const parsedData = JSON.parse(response.text)
-
-        return parsedData
-
+        return JSON.parse(rawText)
     } catch (error) {
-
         console.log("AI ERROR => ", error)
-
-        return {
-            title: "Software Engineer",
-            matchScore: 70,
-
-            technicalQuestions: [],
-            behavioralQuestions: [],
-            skillGaps: [],
-            preparationPlan: []
-        }
+        throw error
     }
 }
 
