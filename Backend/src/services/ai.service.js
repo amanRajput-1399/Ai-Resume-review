@@ -166,14 +166,17 @@ ${jobDescription}
 // GENERATE PDF FROM HTML
 // ============================
 
+const fs = require("fs")
+
 async function generatePdfFromHtml(htmlContent) {
+    const isServerless = Boolean(
+        process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+    )
+    const windowsChromePath =
+        "C:/Program Files/Google/Chrome/Application/chrome.exe"
 
-    const browser = await puppeteer.launch({
+    const launchOptions = {
         headless: true,
-
-        executablePath:
-            "C:/Program Files/Google/Chrome/Application/chrome.exe",
-
         args: [
             "--no-sandbox",
             "--disable-setuid-sandbox",
@@ -181,30 +184,39 @@ async function generatePdfFromHtml(htmlContent) {
             "--disable-gpu",
             "--disable-features=site-per-process"
         ]
-    })
+    }
 
-    const page = await browser.newPage()
+    if (process.env.PUPPETEER_EXECUTABLE_PATH) {
+        launchOptions.executablePath = process.env.PUPPETEER_EXECUTABLE_PATH
+    } else if (!isServerless && fs.existsSync(windowsChromePath)) {
+        launchOptions.executablePath = windowsChromePath
+    }
 
-    await page.setContent(htmlContent, {
-        waitUntil: "networkidle0"
-    })
+    const browser = await puppeteer.launch(launchOptions)
 
-    const pdfBuffer = await page.pdf({
-        format: "A4",
-        printBackground: true,
-        margin: {
-            top: "20mm",
-            bottom: "20mm",
-            left: "15mm",
-            right: "15mm"
-        }
-    })
+    try {
+        const page = await browser.newPage()
 
-    await browser.close()
+        await page.setContent(htmlContent, {
+            waitUntil: "networkidle0"
+        })
 
-    return pdfBuffer
+        const pdfBuffer = await page.pdf({
+            format: "A4",
+            printBackground: true,
+            margin: {
+                top: "20mm",
+                bottom: "20mm",
+                left: "15mm",
+                right: "15mm"
+            }
+        })
+
+        return pdfBuffer
+    } finally {
+        await browser.close()
+    }
 }
-
 // ============================
 // GENERATE RESUME PDF
 // ============================
