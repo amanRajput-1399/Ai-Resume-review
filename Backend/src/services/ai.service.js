@@ -1,7 +1,7 @@
 const { GoogleGenAI } = require("@google/genai")
 const { z } = require("zod")
 const { zodToJsonSchema } = require("zod-to-json-schema")
-const puppeteer = require("puppeteer")
+const fs = require("fs")
 
 const ai = new GoogleGenAI({
     apiKey: process.env.GOOGLE_GENAI_API_KEY
@@ -166,9 +166,14 @@ ${jobDescription}
 // GENERATE PDF FROM HTML
 // ============================
 
-const fs = require("fs")
+async function getPuppeteer() {
+    const mod = await import("puppeteer")
+    return mod.default || mod
+}
 
 async function generatePdfFromHtml(htmlContent) {
+    const puppeteer = await getPuppeteer()
+
     const isServerless = Boolean(
         process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
     )
@@ -217,6 +222,7 @@ async function generatePdfFromHtml(htmlContent) {
         await browser.close()
     }
 }
+
 // ============================
 // GENERATE RESUME PDF
 // ============================
@@ -254,9 +260,6 @@ Return only JSON with html field.
             responseSchema: zodToJsonSchema(resumePdfSchema),
         }
     })
-
-    // console.log("RESUME PDF RESPONSE => ")
-    // console.log(response.text)
 
     const jsonContent = JSON.parse(response.text)
 
