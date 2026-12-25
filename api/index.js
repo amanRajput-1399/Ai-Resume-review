@@ -1,2 +1,3 @@
-import app from "../Backend/src/app.js";
-export default app;
+const app = require("../Backend/src/app");
+
+module.exports = app;
