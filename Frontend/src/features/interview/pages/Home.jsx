@@ -1,11 +1,13 @@
 import React, { useState, useRef } from 'react'
 import "../style/home.scss"
 import { useInterview } from '../hooks/useInterview.js'
+import { useAuth } from '../../auth/hooks/useAuth.js'
 import { useNavigate } from 'react-router'
 
 const Home = () => {
 
     const { loading, generateReport, reports } = useInterview()
+    const { handleLogout } = useAuth()
     const [ jobDescription, setJobDescription ] = useState("")
     const [ selfDescription, setSelfDescription ] = useState("")
     const [ resumeFile, setResumeFile ] = useState(null)
@@ -40,6 +42,11 @@ const Home = () => {
         }
     }
 
+    const onLogoutClick = async () => {
+        await handleLogout()
+        navigate('/login', { replace: true })
+    }
+
     if (loading) {
         return (
             <main className='loading-screen'>
@@ -52,9 +59,18 @@ const Home = () => {
         <div className='home-page'>
 
             {/* Page Header */}
-            <header className='page-header'>
-                <h1>Create Your Custom <span className='highlight'>Interview Plan</span></h1>
-                <p>Let our AI analyze the job requirements and your unique profile to build a winning strategy.</p>
+            <header className='page-header' style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+                <div>
+                    <h1>Create Your Custom <span className='highlight'>Interview Plan</span></h1>
+                    <p>Let our AI analyze the job requirements and your unique profile to build a winning strategy.</p>
+                </div>
+                <button
+                    type='button'
+                    onClick={onLogoutClick}
+                    className='button logout-btn'
+                >
+                    Logout
+                </button>
             </header>
 
             {/* Main Card */}
