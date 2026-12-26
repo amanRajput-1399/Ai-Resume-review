@@ -5,6 +5,16 @@ const api = axios.create({
     withCredentials: true,
 });
 
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error?.response?.status === 401) {
+            return Promise.reject({ ...error, isUnauthorized: true });
+        }
+        return Promise.reject(error);
+    }
+);
+
 /**
  * @description Service to generate interview report
  */
@@ -13,7 +23,6 @@ export const generateInterviewReport = async ({
     selfDescription,
     resumeFile
 }) => {
-
     const formData = new FormData();
 
     formData.append("jobDescription", jobDescription);
@@ -32,7 +41,6 @@ export const generateInterviewReport = async ({
  * @description Service to get interview report by interviewId.
  */
 export const getInterviewReportById = async (interviewId) => {
-
     const response = await api.get(
         `/api/interview/report/${interviewId}`
     );
@@ -44,17 +52,21 @@ export const getInterviewReportById = async (interviewId) => {
  * @description Service to get all interview reports
  */
 export const getAllInterviewReports = async () => {
-
-    const response = await api.get("/api/interview/");
-
-    return response.data;
+    try {
+        const response = await api.get("/api/interview/");
+        return response.data;
+    } catch (err) {
+        if (err?.response?.status === 401) {
+            return { reports: [] };
+        }
+        throw err;
+    }
 };
 
 /**
  * @description Service to generate resume pdf
  */
 export const generateResumePdf = async ({ interviewReportId }) => {
-
     const response = await api.post(
         `/api/interview/resume/pdf/${interviewReportId}`,
         null,

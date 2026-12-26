@@ -7,16 +7,21 @@ import {
 
 import { useContext, useEffect } from "react"
 import { InterviewContext } from "../interview.context"
+import { AuthContext } from "../../auth/auth.context"
 import { useParams } from "react-router"
 
 export const useInterview = () => {
 
     const context = useContext(InterviewContext)
+    const authContext = useContext(AuthContext)
     const { interviewId } = useParams()
 
     if (!context) {
         throw new Error("useInterview must be used within an InterviewProvider")
     }
+
+    const user = authContext?.user ?? null
+    const authLoading = authContext?.loading ?? false
 
     const {
         loading,
@@ -46,10 +51,9 @@ export const useInterview = () => {
 
             console.log("GENERATE REPORT RESPONSE => ", response)
 
-            // FIX
             setReport(response.interviewReport)
 
-           return response.interviewReport
+            return response.interviewReport
 
         } catch (error) {
             console.log(error)
@@ -60,20 +64,19 @@ export const useInterview = () => {
     }
 
     // GET SINGLE REPORT
-    const getReportById = async (interviewId) => {
+    const getReportById = async (id) => {
 
         setLoading(true)
 
         try {
 
-            const response = await getInterviewReportById(interviewId)
+            const response = await getInterviewReportById(id)
 
             console.log("GET REPORT RESPONSE => ", response)
 
-            // FIX
             setReport(response.interviewReport)
 
-        return response.interviewReport
+            return response.interviewReport
 
         } catch (error) {
             console.log(error)
@@ -94,10 +97,10 @@ export const useInterview = () => {
 
             console.log("ALL REPORTS => ", response)
 
-            // FIX
-            setReports(response.interviewReports)
+            const list = response?.interviewReports ?? response?.reports ?? []
+            setReports(list)
 
-           return response.interviewReports
+            return list
 
         } catch (error) {
             console.log(error)
@@ -146,13 +149,21 @@ export const useInterview = () => {
 
     useEffect(() => {
 
+        if (authLoading) return
+
+        if (!user) {
+            setReports([])
+            setReport(null)
+            return
+        }
+
         if (interviewId) {
             getReportById(interviewId)
         } else {
             getReports()
         }
 
-    }, [interviewId])
+    }, [interviewId, user, authLoading])
 
     return {
         loading,
