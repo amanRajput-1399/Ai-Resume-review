@@ -172,29 +172,48 @@ async function getPuppeteer() {
 }
 
 async function generatePdfFromHtml(htmlContent) {
-    const puppeteer = await getPuppeteer()
-
     const isServerless = Boolean(
         process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
     )
     const windowsChromePath =
         "C:/Program Files/Google/Chrome/Application/chrome.exe"
 
-    const launchOptions = {
-        headless: true,
-        args: [
-            "--no-sandbox",
-            "--disable-setuid-sandbox",
-            "--disable-dev-shm-usage",
-            "--disable-gpu",
-            "--disable-features=site-per-process"
-        ]
-    }
+    let puppeteer
+    let launchOptions
 
-    if (process.env.PUPPETEER_EXECUTABLE_PATH) {
-        launchOptions.executablePath = process.env.PUPPETEER_EXECUTABLE_PATH
-    } else if (!isServerless && fs.existsSync(windowsChromePath)) {
-        launchOptions.executablePath = windowsChromePath
+    if (isServerless) {
+        const puppeteerCoreMod = await import("puppeteer-core")
+        const chromiumMod = await import("@sparticuz/chromium")
+        const chromium = chromiumMod.default || chromiumMod
+
+        puppeteer = puppeteerCoreMod.default || puppeteerCoreMod
+        launchOptions = {
+            args: chromium.args,
+            defaultViewport: chromium.defaultViewport,
+            executablePath:
+                process.env.PUPPETEER_EXECUTABLE_PATH ||
+                (await chromium.executablePath()),
+            headless: chromium.headless
+        }
+    } else {
+        const puppeteerMod = await import("puppeteer")
+        puppeteer = puppeteerMod.default || puppeteerMod
+        launchOptions = {
+            headless: true,
+            args: [
+                "--no-sandbox",
+                "--disable-setuid-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-gpu",
+                "--disable-features=site-per-process"
+            ]
+        }
+
+        if (process.env.PUPPETEER_EXECUTABLE_PATH) {
+            launchOptions.executablePath = process.env.PUPPETEER_EXECUTABLE_PATH
+        } else if (fs.existsSync(windowsChromePath)) {
+            launchOptions.executablePath = windowsChromePath
+        }
     }
 
     const browser = await puppeteer.launch(launchOptions)
@@ -217,9 +236,11 @@ async function generatePdfFromHtml(htmlContent) {
             }
         })
 
-        return pdfBuffer
+        return Buffer.from(pdfBuffer)
     } finally {
-        await browser.close()
+        if (browser) {
+            await browser.close()
+        }
     }
 }
 
